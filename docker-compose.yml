@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sprintmind-postgres
+    environment:
+      POSTGRES_DB: sprintmind
+      POSTGRES_USER: sprintmind
+      POSTGRES_PASSWORD: sprintmind
+    ports:
+      - "5432:5432"
+    volumes:
+      - sprintmind_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sprintmind -d sprintmind"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: ../../infra/docker/api.Dockerfile
+    container_name: sprintmind-api
+    environment:
+      API_ENV: local
+      DATABASE_URL: postgresql+asyncpg://sprintmind:sprintmind@postgres:5432/sprintmind
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/api:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  sprintmind_postgres_data:
